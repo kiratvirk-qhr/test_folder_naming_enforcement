@@ -3,7 +3,7 @@ name: Validate Changesets
 on:
   pull_request:
     paths:
-      - 'test_folder_naming_enforcement/db/**'
+      - 'db/**'
 
 jobs:
   validate:
@@ -24,7 +24,7 @@ jobs:
 
           git fetch origin "$BASE_BRANCH"
 
-          ROOT="test_folder_naming_enforcement/db"
+          ROOT="db"
 
           ADDED_FILES=$(git diff --name-status origin/$BASE_BRANCH...HEAD | awk '$1=="A" {print $2}')
 
