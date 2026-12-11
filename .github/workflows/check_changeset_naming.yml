@@ -50,24 +50,39 @@ jobs:
               FAILED=1
               continue
             fi
+            #
+            # Only .xml and .sql files allowed
+            #
+            if [[ "$FILENAME" == *.xml ]]; then
 
-            if [[ ! "$FILENAME" =~ \.xml$ ]]; then
-              echo "::error::File '$FILENAME' must be an XML file"
+              #
+              # XML file must be:
+              # SUB-123-description.xml
+              #
+              if [[ ! "$FILENAME" =~ ^SUB-[0-9]+-[A-Za-z0-9_-]+\.xml$ ]]; then
+                echo "::error file=$FILE::Invalid XML filename '$FILENAME'. Expected SUB-<digits>-<description>.xml"
+                FAILED=1
+              fi
+
+            elif [[ "$FILENAME" == *.sql ]]; then
+
+              #
+              # SQL files allowed with any name
+              #
+              true
+
+            else
+
+              echo "::error file=$FILE::Only .xml and .sql files are allowed"
               FAILED=1
-              continue
-            fi
 
-            EXPECTED_PREFIX="${FOLDER}"
-
-            if [[ ! "$FILENAME" =~ ^${EXPECTED_PREFIX}.*\.xml$ ]]; then
-              echo "::error::File '$FILENAME' must begin with '$EXPECTED_PREFIX'"
-              FAILED=1
             fi
 
           done <<< "$ADDED_FILES"
 
-          if [ "$FAILED" -eq 1 ]; then
+          if [ "$FAILED" -ne 0 ]; then
+            echo "Validation failed."
             exit 1
           fi
 
-          echo "Validation passed."
+          echo "Validation successful."
