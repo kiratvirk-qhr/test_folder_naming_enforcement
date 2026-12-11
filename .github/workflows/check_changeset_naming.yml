@@ -1,0 +1,73 @@
+name: Validate Changesets
+
+on:
+  pull_request:
+    paths:
+      - 'test_folder_naming_enforcement/db/**'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate Changeset Structure
+        shell: bash
+        run: |
+          set -e
+
+          BASE_BRANCH="${{ github.event.pull_request.base.ref }}"
+
+          git fetch origin "$BASE_BRANCH"
+
+          ROOT="test_folder_naming_enforcement/db"
+
+          ADDED_FILES=$(git diff --name-status origin/$BASE_BRANCH...HEAD | awk '$1=="A" {print $2}')
+
+          if [ -z "$ADDED_FILES" ]; then
+            echo "No new files added."
+            exit 0
+          fi
+
+          FAILED=0
+
+          while read -r FILE; do
+            [[ "$FILE" != $ROOT/* ]] && continue
+
+            RELATIVE="${FILE#$ROOT/}"
+
+            FOLDER=$(echo "$RELATIVE" | cut -d/ -f1)
+            FILENAME=$(basename "$FILE")
+
+            echo "Validating $FILE"
+
+            if [[ ! "$FOLDER" =~ ^SUB-[0-9]+-[A-Za-z0-9_-]+$ ]]; then
+              echo "::error::Invalid folder name '$FOLDER'. Expected SUB-####-description"
+              FAILED=1
+              continue
+            fi
+
+            if [[ ! "$FILENAME" =~ \.xml$ ]]; then
+              echo "::error::File '$FILENAME' must be an XML file"
+              FAILED=1
+              continue
+            fi
+
+            EXPECTED_PREFIX="${FOLDER}"
+
+            if [[ ! "$FILENAME" =~ ^${EXPECTED_PREFIX}.*\.xml$ ]]; then
+              echo "::error::File '$FILENAME' must begin with '$EXPECTED_PREFIX'"
+              FAILED=1
+            fi
+
+          done <<< "$ADDED_FILES"
+
+          if [ "$FAILED" -eq 1 ]; then
+            exit 1
+          fi
+
+          echo "Validation passed."
